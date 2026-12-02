@@ -30,3 +30,31 @@ test_that("knit_print.sessionInfo handles GithubSHA1 in package entry", {
   # soft_hyphenate inserts a soft hyphen after 8 chars, so search for the first 8
   expect_true(grepl("abc123de", as.character(result), fixed = TRUE))
 })
+
+test_that("a package installed from a git commit shows its RemoteSha", {
+  sha <- "0123456789abcdef0123456789abcdef01234567"
+  hyphenated <- paste(substring(sha, seq(1, 33, by = 8), seq(8, 40, by = 8)), collapse = "\u00ad")
+  git_pkg <- list(Package = "gitpkg", Version = "0.1.0", RemoteType = "xgit", RemoteSha = sha)
+  expect_equal(session_package_name(git_pkg), paste0("gitpkg(0.1.0, RemoteSha: ", hyphenated, ")"))
+  si <- utils::sessionInfo()
+  si$otherPkgs <- list(gitpkg = git_pkg)
+  expect_true(grepl(
+    paste0("* Attached: gitpkg(0.1.0, RemoteSha: ", hyphenated, ")"), as.character(knit_print.sessionInfo(si)),
+    fixed = TRUE
+  ))
+})
+
+test_that("a RemoteSha that is not a 40-character commit hash is not shown", {
+  # pak writes the version as the RemoteSha of a CRAN package.
+  expect_equal(session_package_name(list(Package = "abind", Version = "1.4-8", RemoteSha = "1.4-8")), "abind(1.4-8)")
+  expect_equal(session_package_name(list(Package = "short", Version = "1.0", RemoteSha = "abc123")), "short(1.0)")
+  upper <- toupper("0123456789abcdef0123456789abcdef01234567")
+  expect_equal(session_package_name(list(Package = "upper", Version = "1.0", RemoteSha = upper)), "upper(1.0)")
+  expect_equal(session_package_name(list(Package = "none", Version = "1.0")), "none(1.0)")
+})
+
+test_that("GithubSHA1 is shown in preference to RemoteSha", {
+  sha <- "0123456789abcdef0123456789abcdef01234567"
+  pkg <- list(Package = "ghpkg", Version = "1.0", RemoteSha = sha, GithubSHA1 = sha)
+  expect_equal(session_package_name(pkg), paste0("ghpkg(1.0, GithubSHA1: ", soft_hyphenate(sha), ")"))
+})
